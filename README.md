@@ -96,6 +96,22 @@ docker stop eurosat && docker rm eurosat
 (`example_patch.jpg` is a real EuroSAT Industrial tile in this repo —
 scores 0.9999 against the shipped model. Verified live against `:latest`.)
 
+## Run on Kubernetes (kind, validated)
+
+```bash
+kind create cluster --name ml-portfolio
+kubectl apply -f k8s/
+kubectl wait --for=condition=ready pod -l app=eurosat-api --timeout=600s
+kubectl port-forward svc/eurosat-api 8102:8000 &
+curl http://localhost:8102/health
+curl -X POST http://localhost:8102/predict -F "file=@example_patch.jpg"
+# -> {"predicted_class":"Industrial","confidence":0.9999,...} (validated in-cluster)
+```
+
+The manifest pins the CI-built image by digest (immutable deploy).
+To upgrade: replace the digest with a newer smoke-tested `:sha` build
+and re-apply.
+
 ## Problems Encountered (Build & Deploy)
 
 1. **TensorFlow had no stable wheel for the system Python.** The machine

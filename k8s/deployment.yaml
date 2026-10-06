@@ -1,0 +1,44 @@
+# EuroSAT land-use API on Kubernetes.
+# Image is pinned by digest (immutable deploy): this is the CI-built,
+# smoke-tested image, not a floating tag. To upgrade, replace the digest
+# with a newer :sha build and re-apply.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eurosat-api
+  labels:
+    app: eurosat-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eurosat-api
+  template:
+    metadata:
+      labels:
+        app: eurosat-api
+    spec:
+      containers:
+        - name: api
+          image: bakr1m/eurosat-api@sha256:36b12c2de4f7f0e5c566b2a266832e9b8a8f609705bfa5daebb58d9cdb4f2691
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 30
