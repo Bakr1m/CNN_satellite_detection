@@ -85,8 +85,37 @@ Docker (prebuilt, release-pinned artifact inside):
 
 ```bash
 docker pull bakr1m/eurosat-api:latest
-docker run -p 8000:8000 bakr1m/eurosat-api:latest
+docker run -d --name eurosat -p 8007:8000 bakr1m/eurosat-api:latest
+curl http://localhost:8007/health
+# {"status":"healthy"}
+curl -X POST http://localhost:8007/predict -F "file=@example_patch.jpg"
+# -> {"predicted_class":"Industrial","confidence":0.9999,...}
+docker stop eurosat && docker rm eurosat
 ```
+
+(`example_patch.jpg` is a real EuroSAT Industrial tile in this repo —
+scores 0.9999 against the shipped model. Verified live against `:latest`.)
+
+## Problems Encountered (Build & Deploy)
+
+1. **TensorFlow had no stable wheel for the system Python.** The machine
+   runs Python 3.14, for which only a TF release candidate existed —
+   unacceptable as a pinned production dep. Fixed with `uv`-managed
+   Python 3.12 + `tensorflow-cpu==2.19.0`, matching the Docker base image
+   exactly.
+2. **Rerun scored 0.876, thesis claimed 0.912.** Same architecture, seed,
+   and protocol — but CPU nondeterminism plus likely best-of-several
+   reporting in the original. Shipped the rerun and documented both
+   numbers rather than seed-hunting to match the thesis.
+3. **Entrypoint worked locally, crashed in Docker.**
+   `sys.path.insert(src/)` + `from serve import` resolved via the local
+   CWD but not under `python api/main.py` in the image
+   (`ModuleNotFoundError: No module named 'src'`). Caught by the pilot
+   container smoke test before CI ever saw it; entrypoint now inserts the
+   repo root like the rest of the fleet.
+4. **51 MB artifact vs GitHub limits.** The `.keras` ships as a release
+   asset (SHA-verified at build), never in git — same pattern as the
+   healthcare fleet.
 
 ## Provenance
 
